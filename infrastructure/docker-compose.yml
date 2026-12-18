@@ -1,0 +1,48 @@
+
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: chat9to5-postgres:16-pgvector
+    container_name: chat9to5-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: chat9to5_rag
+      POSTGRES_USER: chat9to5_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+
+    volumes:
+      - chat9to5_postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U chat9to5_user -d chat9to5_rag
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: chat9to5-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - chat9to5_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  chat9to5_postgres_data:
+  chat9to5_redis_data:
